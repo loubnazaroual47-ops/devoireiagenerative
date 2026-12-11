@@ -1,0 +1,1765 @@
+% =====================================================================
+%  Rapport -- Devoir maison AE et VAE
+%  Master IAA -- FSA Ouarzazate -- Module IA generative
+%  Compiler avec pdfLaTeX (Overleaf : compilateur par defaut).
+%  Les chiffres de la partie C (MNIST) sont a recopier depuis VOTRE
+%  execution du carnet Colab : chercher "A FAIRE" (en rouge).
+%  Les figures du carnet (resultats/*.png) sont a deposer dans figures/ :
+%  elles apparaissent alors automatiquement a la place des cadres.
+% =====================================================================
+\documentclass[11pt,a4paper]{article}
+
+% ---------- Encodage, langue, mise en page ----------
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[french]{babel}
+\usepackage[margin=2.4cm]{geometry}
+\usepackage{microtype}
+\usepackage{enumitem}
+\setlist{itemsep=2pt,topsep=3pt}
+
+% ---------- Maths ----------
+\usepackage{amsmath,amssymb,mathtools,bm}
+
+% ---------- Figures, tableaux ----------
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{booktabs,array}
+\usepackage{float}
+\usepackage{needspace}
+\usepackage{caption,subcaption}
+\captionsetup{font=small,labelfont=bf}
+\graphicspath{{figures/}}
+
+% ---------- TikZ ----------
+\usepackage{tikz}
+\usetikzlibrary{babel,arrows.meta,positioning,calc,fit,shapes.geometric,decorations.pathreplacing}
+
+% ---------- Code ----------
+\usepackage{listings}
+\lstset{basicstyle=\ttfamily\footnotesize,breaklines=true,frame=single,
+  numbers=left,numberstyle=\tiny,columns=fullflexible,keepspaces=true,
+  literate={é}{{\'e}}1 {è}{{\`e}}1 {à}{{\`a}}1 {ç}{{\c c}}1 {ê}{{\^e}}1
+           {ï}{{\"i}}1 {ô}{{\^o}}1 {ù}{{\`u}}1 {î}{{\^i}}1 {â}{{\^a}}1 {û}{{\^u}}1}
+
+% ---------- En-tetes, liens ----------
+\usepackage{fancyhdr}
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{\small Master IAA -- IA générative}
+\rhead{\small Devoir maison -- AE et VAE}
+\cfoot{\small\thepage}
+\usepackage[hidelinks]{hyperref}
+
+% ---------- Notations du cours ----------
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Var}{\operatorname{Var}}
+\newcommand{\Ncal}{\mathcal{N}}
+\newcommand{\KL}{\operatorname{KL}}
+\newcommand{\ELBO}{\mathcal{L}}
+\newcommand{\Id}{\mathbf{I}}
+\newcommand{\qphi}{q_{\phi}}
+\newcommand{\ptheta}{p_{\theta}}
+\newcommand{\T}{^{\top}}
+\newcommand{\dd}{\,\mathrm{d}}
+
+% ---------- Macros de rédaction ----------
+\newcommand{\todo}[1]{\textcolor{red}{\textbf{[A FAIRE : #1]}}}
+\newcommand{\qq}[2]{\par\medskip\noindent\textbf{#1}\ \textit{(#2)}\quad}
+\newcommand{\cellule}[1]{\textsf{[cellule « #1 »]}}
+\newcommand{\figplaceholder}[2][3cm]{%
+  \fbox{\parbox[c][#1][c]{0.9\linewidth}{\centering\todo{#2}}}}
+% Insère figures/<fichier> s'il existe, sinon un cadre à remplir.
+\newcommand{\figauto}[3]{%
+  \IfFileExists{figures/#1}{\includegraphics[width=#2\linewidth]{#1}}%
+  {\figplaceholder[2.5cm]{déposer \texttt{\detokenize{#1}} dans figures/ (#3)}}}
+
+% =====================================================================
+\begin{document}
+
+% ---------------------------------------------------------------------
+%  PAGE DE TITRE
+% ---------------------------------------------------------------------
+\begin{titlepage}
+  \centering
+  \vspace*{1.5cm}
+  {\large Master IAA -- FSA Ouarzazate\\ Module : IA générative\par}
+  \vspace{1.5cm}
+  {\Huge\bfseries Devoir maison\\[4pt] Auto-encodeurs et auto-encodeurs variationnels\par}
+  \vspace{1.5cm}
+  {\large Enseignant : A.~Hadri\par}
+  \vspace{0.8cm}
+  {\large Réalisé par : Loubna Zaroual\par}
+  \vspace{0.3cm}
+  {\large Modalité : travail individuel\par}
+  \vspace{0.8cm}
+  
+  \vfill
+ \newpage
+
+\tableofcontents
+\newpage
+
+
+\section{Partie A -- Questions de cours et schémas}
+
+\subsection*{Q1 -- Principe d'un auto-encodeur}
+\qq{Q1}{2 pts}
+Un auto-encodeur (AE) est formé d'un encodeur $f_\phi:\R^p\to\R^m$ qui compresse une donnée $x$ en un code
+$z=f_\phi(x)$, et d'un décodeur $g_\theta:\R^m\to\R^p$ qui produit une reconstruction $\hat x=g_\theta(z)$. On cherche
+une représentation compacte $z$ qui garde l'information nécessaire pour retrouver $x$. La \emph{cible} de l'apprentissage
+est l'entrée elle-même : on minimise une erreur de reconstruction $\ell(x,\hat x)$ (erreur quadratique...). Aucune étiquette n'est utilisée , d'où
+l'apprentissage non supervisé (ou auto-supervisé). Une fois entraîné, le code $z$ sert de représentation de dimension réduite :
+la compression et la  visualisation (si $m=2$), caractéristiques pour débruitage, détection d'anomalies par l'erreur
+de reconstruction...,donc En intelligence artificielle, plus précisément en apprentissage automatique, un auto-encodeur, ou auto-associateur est un réseau de neurones artificiels utilisé pour l'apprentissage non supervisé de caractéristiques discriminantes. L'objectif d'un auto-encodeur est d'apprendre une représentation (encodage) d'un ensemble de données, généralement dans le but de réduire la dimension de cet ensemble. Le concept d'auto-encodeur est devenu plus largement utilisé pour l'apprentissage de modèles génératifs.
+
+\subsection*{Q2 -- Architecture de l'AE de la partie C}
+\qq{Q2}{3 pts}\textbf{Schéma.}
+\begin{figure}[H]
+  \centering
+  \begin{tikzpicture}[>=Stealth,
+      bloc/.style={draw,rounded corners=2pt,fill=blue!8,align=center,minimum width=1.25cm,
+                   font=\footnotesize,inner sep=2pt},
+      goulot/.style={bloc,fill=blue!30},
+      sortie/.style={bloc,fill=white},
+      node distance=6mm]
+    \node[bloc,minimum height=3.0cm]               (x)  {$x$\\784};
+    \node[bloc,minimum height=2.4cm,right=of x]    (h1) {512\\ReLU};
+    \node[bloc,minimum height=1.8cm,right=of h1]   (h2) {256\\ReLU};
+    \node[goulot,minimum height=1.0cm,right=of h2] (z)  {$z$\\$m$};
+    \node[bloc,minimum height=1.8cm,right=of z]    (h3) {256\\ReLU};
+    \node[bloc,minimum height=2.4cm,right=of h3]   (h4) {512\\ReLU};
+    \node[sortie,minimum height=3.0cm,right=of h4] (xh) {$\hat x$\\784\\sigmoïde};
+    \foreach \a/\b in {x/h1,h1/h2,h2/z,z/h3,h3/h4,h4/xh} \draw[->] (\a) -- (\b);
+    % accolades encodeur / décodeur
+    \draw[decorate,decoration={brace,amplitude=5pt}] ($(x.west)+(0,1.75)$) -- ($(z.west)+(0,1.75)$)
+         node[midway,above=6pt] {\small encodeur $f_\phi$};
+    \draw[decorate,decoration={brace,amplitude=5pt}] ($(z.east)+(0,1.75)$) -- ($(xh.east)+(0,1.75)$)
+         node[midway,above=6pt] {\small décodeur $g_\theta$};
+    \node[font=\scriptsize,below=2pt of z,align=center] {goulot :\\ code $z\in\R^m$};
+    % perte
+    \node[draw,dashed,rounded corners,align=center,font=\footnotesize] (L) at ($(z)+(0,-2.5)$)
+         {Perte : entropie croisée binaire entre $\hat x$ et $x$\\(somme sur les 784 pixels, moyenne sur le lot)};
+    \draw[->,dashed] (x.south) |- (L.west);
+    \draw[->,dashed] (xh.south) |- (L.east);
+  \end{tikzpicture}
+  \caption{Architecture $784\text{--}512\text{--}256\text{--}m$ puis symétrique. Le décodeur renvoie des logits ; la
+  sigmoïde donne les probabilités $\hat x\in[0,1]^{784}$ de la vraisemblance de Bernoulli. La perte compare la sortie
+  à l'entrée $x$.}
+  \label{fig:q2}
+\end{figure}
+
+\subsection*{Q3 -- Risque d'apprendre l'identité}
+\qq{Q3}{2 pts}
+Un auto-encodeur sans contrainte peut apprendre la fonction identité (copier simplement l'entrée vers la sortie) si la capacité de son réseau ou la taille de sa couche cachée est suffisante pour mémoriser les données sans avoir besoin de les compresser.
+Ce résultat est inutile car le modèle n'extrait aucune caractéristique pertinente ni structure latente des données, ce qui le rend incapable de généraliser ou de servir à des tâches comme la réduction de dimensionnalité ou le débruitage 
+
+il y a Trois moyens d'empêcher l'apprentissage de la fonction identité:\\
+
+ \textit{\textbf{•L'auto-encodeur sous-complet (Undercomplete)}} : par la réduction de  dimension de l'espace latent (goulot d'étranglement) par rapport à celle de l'entrée pour forcer le réseau à ne retenir que les informations qui  plus essentielles.\\
+\textbf{\textit{• L'auto-encodeur parcimonieux (Sparse)}} : par l'ajoute  d'une pénalité de régularisation (comme divergence KL) dans la fonction de perte (loss) pour contraindre la majorité des neurones de la couche cachée à rester mort.\\
+\textbf{\textit{• L'auto-encodeur débruiteur:}} On corrompt volontairement les données d'entrée avec du bruit aléatoire et on entraîne le réseau à reconstruire la version originale propre, l'empêchant ainsi de faire une simple copie.
+
+\subsection*{Q4 -- Auto-encodeur débruiteur}
+\qq{Q4}{3 pts}\textbf{Schéma.}
+\begin{figure}[H]
+  \centering
+  \begin{tikzpicture}[>=Stealth,
+      bloc/.style={draw,rounded corners=2pt,fill=blue!8,align=center,minimum width=1.2cm,
+                   minimum height=1.1cm,font=\footnotesize,inner sep=2pt},
+      corr/.style={bloc,fill=green!15},
+      goulot/.style={bloc,fill=blue!30},
+      node distance=6mm]
+    \node[bloc] (x) {$x$\\propre};
+    \node[corr,right=of x] (c) {corruption\\bruit / masque};
+    \node[bloc,right=of c] (xt) {$\tilde x$\\corrompue};
+    \node[bloc,right=of xt] (f) {$f_\phi$};
+    \node[goulot,right=of f] (z) {$z$\\$m=16$};
+    \node[bloc,right=of z] (g) {$g_\theta$};
+    \node[bloc,right=of g] (xh) {$\hat x$};
+    \foreach \a/\b in {x/c,c/xt,xt/f,f/z,z/g,g/xh} \draw[->] (\a) -- (\b);
+    \node[draw,dashed,rounded corners,align=center,font=\footnotesize] (L) at ($(z)+(0,-2.1)$)
+         {Perte $\ell(\hat x,x)$\\ cible : l'image \emph{propre} $x$};
+    \draw[->,dashed] (x.south) |- (L.west);
+    \draw[->,dashed] (xh.south) |- (L.east);
+  \end{tikzpicture}
+  \caption{Entraînement d'un auto-encodeur débruiteur : l'entrée du réseau est $\tilde x$, la perte est calculée
+  contre $x$ }
+  \label{fig:q4}
+\end{figure}
+Comme l'entrée corrompue $\tilde x$ n'est plus égale à la cible $x$, copier l'entrée ne minimise plus la perte. Pour retrouver
+$x$, le réseau doit utiliser les régularités des données (traits continus des chiffres, corrélations entre pixels voisins) afin
+de deviner ce que la corruption a détruit, c'est-à-dire ramener $\tilde x$ vers la variété des images de chiffres.
+
+\subsection*{Q5 -- Encodeur d'un AE et d'un VAE}
+\qq{Q5}{2 pts}
+Dans un auto-encodeur classique (AE), l’encodeur transforme les données d’entrée en un vecteur latent fixe \(z\) de manière déterministe, tandis que dans un auto-encodeur variationnel (VAE), il produit une distribution de probabilité caractérisée par une moyenne \(\mu\) et une variance \(\sigma^2\), à partir de laquelle un vecteur latent est échantillonné, ce qui permet une représentation probabiliste des données dans l’espace latent. Dans un AE classique, l’espace latent n’est pas régularisé et peut contenir des zones discontinues ou vides, ce qui rend difficile la génération de nouvelles données cohérentes, tandis que dans un VAE, la régularisation de l’espace latent à l’aide de la divergence KL encourage les représentations à suivre une distribution normale, permettant ainsi d’échantillonner de nouveaux vecteurs latents et de générer de nouvelles données réalistes à l’aide du décodeur.
+
+
+\Needspace{20\baselineskip}
+\subsection*{Q6 -- Espaces latents comparés}
+\qq{Q6}{3 pts}\textbf{Schéma.}
+La figure~\ref{fig:q6} compare, pour des données de trois classes (A, B, C) et un code de dimension $m=2$, l'espace latent d'un AE
+et aussi d'un VAE. Le tableau~\ref{tab:q6} present  les quatre critères demandés : position des codes, forme, rôle du prior $\Ncal(0,\Id)$ et zones vides.
+
+\begin{figure}[H]
+  \centering
+  \begin{subfigure}[t]{0.49\linewidth}\centering
+    \begin{tikzpicture}[scale=0.8,>=Stealth]
+      \draw[->] (-3.4,0) -- (3.6,0) node[right,font=\scriptsize] {$z_1$};
+      \draw[->] (0,-3.4) -- (0,3.4) node[above,font=\scriptsize] {$z_2$};
+      \foreach \x/\y in {-2.2/1.8,-1.9/1.3,-2.4/1.2,-1.7/1.7,-2.0/1.0} \fill[red] (\x,\y) circle (2pt);
+      \foreach \x/\y in {2.4/2.1,2.8/1.7,2.1/1.8,2.6/2.4,3.0/2.2} \fill[blue] (\x,\y) circle (2pt);
+      \foreach \x/\y in {0.3/-2.2,0.8/-1.8,0.1/-1.7,0.6/-2.5,1.0/-2.1} \fill[green!60!black] (\x,\y) circle (2pt);
+      \node[draw,dashed,gray,ellipse,fill=white,minimum width=2.4cm,minimum height=1.2cm,
+            font=\scriptsize,align=center,text=black] at (0.1,1.0) {zone vide\\ (image absurde)};
+      \node[font=\scriptsize,align=center] at (0,-4.1) {points isolés, aucun prior\\ échelle et centre arbitraires};
+    \end{tikzpicture}
+    \caption{AE : un point par donnée}
+  \end{subfigure}\hfill
+  \begin{subfigure}[t]{0.49\linewidth}\centering
+    \begin{tikzpicture}[scale=0.8,>=Stealth]
+      \draw[->] (-3.4,0) -- (3.6,0) node[right,font=\scriptsize] {$z_1$};
+      \draw[->] (0,-3.4) -- (0,3.4) node[above,font=\scriptsize] {$z_2$};
+      \draw[dashed,thick] (0,0) circle (2.3);
+      \node[font=\scriptsize,anchor=south west] at (1.4,1.9) {prior $\Ncal(0,\Id)$};
+      \filldraw[red,fill opacity=0.25] (-0.9,0.6) ellipse (1.1 and 0.8);
+      \filldraw[blue,fill opacity=0.25] (1.0,0.7) ellipse (1.0 and 0.9);
+      \filldraw[green!60!black,fill opacity=0.25] (0.1,-1.1) ellipse (1.3 and 0.8);
+      \fill[red] (-0.9,0.6) circle (1.8pt);
+      \fill[blue] (1.0,0.7) circle (1.8pt);
+      \fill[green!60!black] (0.1,-1.1) circle (1.8pt);
+      \node[font=\scriptsize,align=center] at (0,-4.1) {lois qui se chevauchent\\ autour du prior, peu de zones vides};
+    \end{tikzpicture}
+    \caption{VAE : une loi $\qphi(z\mid x)$ par donnée}
+  \end{subfigure}\\[6pt]
+  {\small \textcolor{red}{$\bullet$} classe A \quad \textcolor{blue}{$\bullet$} classe B \quad \textcolor{green!50!black}{$\bullet$} classe C}
+  \caption{Espace latent ($m=2$) pour trois classes. Dans le VAE le point marque la moyenne $\mu_\phi(x)$ et l'ellipse l'écart-type $\sigma_\phi(x)$ ;
+  le cercle pointillé est le prior $\Ncal(0,\Id)$ ($\approx 2\sigma$).}
+  \label{fig:q6}
+\end{figure}
+
+\begin{table}[H]
+  \centering\small
+  \begin{tabular}{@{}>{\raggedright\arraybackslash}p{2.6cm}>{\raggedright\arraybackslash}p{6.3cm}>{\raggedright\arraybackslash}p{6.3cm}@{}}
+    \toprule
+    Critère & AE & VAE \\
+    \midrule
+    Position des codes & un point $z=f_\phi(x)$ par donnée, placé n'importe où dans $\R^m$ (centre et échelle arbitraires) &
+      une loi par donnée ; les moyennes $\mu_\phi(x)$ sont ramenées autour de l'origine, à l'échelle du prior \\
+    Forme & points isolés  & lois gaussiennes (ellipses) qui se chevauchent \\
+    Rôle du prior $\Ncal(0,\Id)$ & aucun : rien ne contraint la répartition des codes &
+      le terme $\KL(\qphi(z\mid x)\,\|\,p(z))$ attire toutes les lois vers lui ; il fixe le centre et l'échelle, et sert de loi de tirage pour générer \\
+    Zones vides & grandes zones entre les groupes, jamais vues par le décodeur : un $z$ tiré au hasard y donne une image absurde &
+      peu de zones vides (le bruit d'échantillonnage remplit l'espace) : un $z\sim\Ncal(0,\Id)$ décode en une image plausible \\
+    \bottomrule
+  \end{tabular}
+  \caption{Comparaison des espaces latents d'un AE et d'un VAE.}
+  \label{tab:q6}
+\end{table}
+
+\Needspace{28\baselineskip}
+\subsection*{Q7 -- Graphe de calcul et reparamétrisation}
+\qq{Q7}{3 pts}\textbf{Schéma.}
+La figure~\ref{fig:q7} montre le graphe de calcul du VAE avant  et après  la reparamétrisation. Les cercles orange sont les nœuds
+\emph{aléatoires}, les rectangles bleus les nœuds \emph{déterministes} ; les pointillés rouges donnent le chemin du gradient de la perte vers $\phi$.
+
+\begin{figure}[H]
+  \centering
+  \begin{subfigure}[t]{\linewidth}\centering
+    \begin{tikzpicture}[>=Stealth,node distance=7mm,
+        det/.style={draw,rectangle,fill=blue!8,align=center,font=\footnotesize,minimum height=0.9cm,inner sep=2pt},
+        alea/.style={draw,circle,fill=orange!30,align=center,font=\footnotesize,inner sep=1pt}]
+      \node[det] (x) {$x$};
+      \node[det,right=of x] (e) {encodeur\\$\phi$};
+      \node[det,right=of e] (ms) {$\mu,\ \sigma$};
+      \node[alea,right=of ms] (z) {$z\sim$\\$\Ncal(\mu,\sigma^2)$};
+      \node[det,right=of z] (d) {décodeur\\$\theta$};
+      \node[det,right=of d] (xh) {$\hat x$};
+      \node[det,right=of xh] (L) {perte};
+      \foreach \a/\b in {x/e,e/ms,ms/z,z/d,d/xh,xh/L} \draw[->] (\a) -- (\b);
+      \draw[->,black,dashed,thick] (L.south) -- ++(0,-0.7) -| (z.south);
+      \node[black,font=\Large] at ($(z.south)+(0,-0.35)$) {$\times$};
+      \node[black,font=\scriptsize,align=center] at ($(ms.south)+(0,-1.0)$) {gradient bloqué :\\ $z\mapsto(\mu,\sigma)$ non dérivable};
+    \end{tikzpicture}
+    \caption{Avant : $z$ est tiré directement dans $\qphi(z\mid x)$.}
+  \end{subfigure}\\[10pt]
+  \begin{subfigure}[t]{\linewidth}\centering
+    \begin{tikzpicture}[>=Stealth,node distance=7mm,
+        det/.style={draw,rectangle,fill=blue!8,align=center,font=\footnotesize,minimum height=0.9cm,inner sep=2pt},
+        alea/.style={draw,circle,fill=orange!30,align=center,font=\footnotesize,inner sep=1pt}]
+      \node[det] (x) {$x$};
+      \node[det,right=of x] (e) {encodeur\\$\phi$};
+      \node[det,right=of e] (ms) {$\mu,\ \sigma$};
+      \node[det,right=of ms] (z) {$z=\mu+\sigma\odot\varepsilon$};
+      \node[det,right=of z] (d) {décodeur\\$\theta$};
+      \node[det,right=of d] (xh) {$\hat x$};
+      \node[det,right=of xh] (L) {perte};
+      \node[alea,above=7mm of z] (eps) {$\varepsilon\sim$\\$\Ncal(0,\Id)$};
+      \foreach \a/\b in {x/e,e/ms,ms/z,z/d,d/xh,xh/L} \draw[->] (\a) -- (\b);
+      \draw[->] (eps) -- (z);
+      \draw[->,black,dashed,thick] (L.south) -- ++(0,-0.8) -| (e.south);
+      \node[black,font=\scriptsize,align=center] at ($(z.south)+(0,-1.15)$) {chemin du gradient : perte $\to\hat x\to z\to(\mu,\sigma)\to\phi$};
+    \end{tikzpicture}
+    \caption{Après : le hasard est isolé dans $\varepsilon$ ; $z$ est une fonction déterministe et dérivable de $(\mu,\sigma)$.}
+  \end{subfigure}
+  \caption{Graphe de calcul du VAE. Cercles orange : nœuds aléatoires ; rectangles bleus : nœuds déterministes ; pointillés rouges : chemin du gradient vers $\phi$.}
+  \label{fig:q7}
+\end{figure}
+
+\paragraph{Avant : la rétropropagation est impossible.}
+Le nœud $z\sim\Ncal(\mu_\phi(x),\sigma_\phi^2(x))$ est un \emph{tirage aléatoire}. Cette opération n'a pas de dérivée par rapport à $(\mu,\sigma)$ :
+$\partial z/\partial\phi$ n'est pas défini, car $\phi$ intervient dans la \emph{loi} sur laquelle on tire et non dans une fonction dérivable de $z$.
+La règle de la chaîne a besoin d'un chemin déterministe et dérivable perte $\to\hat x\to z\to(\mu,\sigma)\to\phi$ 
+
+\paragraph{Après : le gradient atteint $\phi$.}
+On écrit
+\[
+  z=\mu_\phi(x)+\sigma_\phi(x)\odot\varepsilon,\qquad \varepsilon\sim\Ncal(0,\Id),
+\]
+où $\varepsilon$ est un nœud aléatoire \emph{extérieur}, indépendant de $\phi$ . Le nœud $z$ devient une fonction déterministe et dérivable de $(\mu,\sigma)$ :
+$\partial z/\partial\mu=1$ et $\partial z/\partial\sigma=\varepsilon$. Tout le chemin perte $\to\hat x\to z\to(\mu,\sigma)\to\phi$ est alors dérivable .
+
+\Needspace{20\baselineskip}
+\subsection*{Q8 -- Identité de l'ELBO}
+\qq{Q8}{2 pts}\textbf{Schéma.}
+La figure~\ref{fig:q8} illustre l'identité
+\[
+  \log\ptheta(x)=\ELBO(\theta,\phi;x)+\KL\bigl(\qphi(z\mid x)\,\|\,\ptheta(z\mid x)\bigr).
+\]
+
+\begin{figure}[H]
+  \centering
+  \begin{tikzpicture}[>=Stealth,font=\small]
+    \draw[thick] (0,3.2) -- (4.2,3.2) node[right] {$\log\ptheta(x)$};
+    \draw[thick] (0,1.0) -- (4.2,1.0) node[right] {$\ELBO(\theta,\phi;x)$};
+    \draw[<->,thick] (2.1,1.0) -- (2.1,3.2) node[midway,right=3pt,align=left]
+         {écart $=\KL\bigl(\qphi(z\mid x)\,\|\,\ptheta(z\mid x)\bigr)\ge 0$};
+    \draw[->,red,very thick] (-0.5,1.0) -- (-0.5,2.0);
+    \node[green,align=right,anchor=east,font=\footnotesize] at (-0.7,1.5) {$\max_\phi\ \ELBO$ :\\ $\ELBO\uparrow$, écart $\downarrow$\\ ($\log\ptheta(x)$ fixe)};
+    \draw[->,blue,very thick] (-0.5,3.2) -- (-0.5,4.0);
+    \node[black,align=right,anchor=east,font=\footnotesize] at (-0.7,3.7) {$\max_\theta\ \ELBO$ :\\ $\log\ptheta(x)\uparrow$ et $\ELBO\uparrow$};
+  \end{tikzpicture}
+  \caption{Position de $\log\ptheta(x)$, de l'ELBO et de l'écart $\KL\ge0$ entre les deux. Flèche rouge : effet de la maximisation en $\phi$ ; flèche bleue : effet en $\theta$.}
+  \label{fig:q8}
+\end{figure}
+
+\paragraph{Effet de la maximisation }
+\begin{itemize}
+  \item \emph{En $\phi$} : $\log\ptheta(x)$ ne dépend pas de $\phi$, donc augmenter $\ELBO$ revient à diminuer l'écart $\KL(\qphi\,\|\,\ptheta(z\mid x))$ :
+        $\qphi$ se rapproche du postérieur exact et la borne se resserre.
+  \item \emph{En $\theta$} : $\ELBO$ est une borne inférieure de $\log\ptheta(x)$ 
+\end{itemize}
+
+\paragraph{Rôle des deux termes de l'ELBO.}
+\begin{itemize}
+  \item \emph{Reconstruction} $\E_{\qphi}[\log\ptheta(x\mid z)]$ : pousse les codes à contenir assez d'information pour reconstruire $x$ (fidélité).
+  \item \emph{Régularisation} $-\KL(\qphi(z\mid x)\,\|\,p(z))$ : garde les lois de l'encodeur proches du prior, ce qui limite l'information stockée dans $z$
+        et rend l'espace latent régulier, donc utilisable pour générer.
+\end{itemize}
+Leur somme est un compromis entre fidélité et régularité.
+
+% =====================================================================
+\section{Partie B -- Exercices théoriques}
+
+% ---------------------------------------------------------------------
+\subsection{Exercice 1 -- Auto-encodeur linéaire, ACP et limites du linéaire}
+
+\qq{1.1}{1 pt}
+
+\subsection*{1.1 Vérification du centrage et calcul de la matrice de covariance}
+
+\textbf{Vérification du centrage :}
+
+\[
+\bar{x}=\frac{1}{4}\sum_{i=1}^{4}x_i
+=\frac{1}{4}\begin{pmatrix}3+1-3-1\\1+3-1-3\end{pmatrix}
+=\begin{pmatrix}0\\0\end{pmatrix}
+\]
+
+Donc, les données sont bien centrées car leur moyenne est nulle.
+
+\textbf{Calcul de la matrice de covariance :}
+
+\[
+C=\frac{1}{4}\sum_{i=1}^{4}x_ix_i^T
+\]
+
+\[
+C=\frac{1}{4}\left[
+\begin{pmatrix}9&3\\3&1\end{pmatrix}
++\begin{pmatrix}1&3\\3&9\end{pmatrix}
++\begin{pmatrix}9&3\\3&1\end{pmatrix}
++\begin{pmatrix}1&3\\3&9\end{pmatrix}
+\right]
+\]
+
+\[
+\boxed{C=\begin{pmatrix}5&3\\3&5\end{pmatrix}}
+\]
+
+
+\qq{1.2}{2 pts}
+
+\subsection*{1.2 Calcul des valeurs propres et des vecteurs propres unitaires}
+
+Les valeurs propres sont obtenues en résolvant :
+\[
+\det(C-\lambda I)=0
+\]
+\[
+\begin{vmatrix}5-\lambda&3\\3&5-\lambda\end{vmatrix}=0
+\]
+\[
+(5-\lambda)^2-9=0
+\]
+\[
+\lambda^2-10\lambda+16=0
+\]
+\[
+(\lambda-8)(\lambda-2)=0
+\]
+Donc :
+\[
+\boxed{\lambda_1=8,\quad \lambda_2=2}
+\]
+
+\textbf{Calcul des vecteurs propres :}
+
+Pour $\lambda_1=8$ :
+\[
+(C-8I)v_1=0
+\Rightarrow
+\begin{pmatrix}-3&3\\3&-3\end{pmatrix}
+\begin{pmatrix}a\\b\end{pmatrix}=0
+\]
+\[
+-3a+3b=0\Rightarrow a=b
+\]
+En choisissant $a=b=1$, on obtient :
+\[
+v_1=\begin{pmatrix}1\\1\end{pmatrix}
+\]
+Sa normalisation donne :
+\[
+\boxed{u_1=\frac{1}{\sqrt{2}}\begin{pmatrix}1\\1\end{pmatrix}}
+\]
+
+Pour $\lambda_2=2$ :
+\[
+(C-2I)v_2=0
+\Rightarrow
+\begin{pmatrix}3&3\\3&3\end{pmatrix}
+\begin{pmatrix}a\\b\end{pmatrix}=0
+\]
+\[
+3a+3b=0\Rightarrow a=-b
+\]
+En choisissant $a=1$ et $b=-1$, on obtient :
+\[
+v_2=\begin{pmatrix}1\\-1\end{pmatrix}
+\]
+Sa normalisation donne :
+\[
+\boxed{u_2=\frac{1}{\sqrt{2}}\begin{pmatrix}1\\-1\end{pmatrix}}
+\]
+
+\textbf{Conclusion :} Le vecteur propre associé à la plus grande valeur propre $\lambda_1=8$ est le vecteur qui utilisé pour construire l'auto-encodeur optimal.
+
+
+\qq{1.3}{3 pts}
+
+\subsection*{1.3 Détermination du couple optimal, des codes et des reconstructions}
+D'après le théorème du cours, l'auto-encodeur linéaire retrouve l'ACP. On utilise le vecteur propre principal :
+\[
+u_1=\frac{1}{\sqrt{2}}\begin{pmatrix}1\\1\end{pmatrix}
+\]
+Ainsi, le couple optimal est :
+\[
+\boxed{W_1=\frac{1}{\sqrt{2}}(1\quad 1),\quad
+W_2=\frac{1}{\sqrt{2}}\begin{pmatrix}1\\1\end{pmatrix}}
+\]
+\textbf{Calcul des codes latents :}
+\[
+z_i=W_1x_i
+\]
+\[
+z_1=\frac{3+1}{\sqrt{2}}=2\sqrt{2},\quad
+z_2=\frac{1+3}{\sqrt{2}}=2\sqrt{2}
+\]
+\[
+z_3=\frac{-3-1}{\sqrt{2}}=-2\sqrt{2},\quad
+z_4=\frac{-1-3}{\sqrt{2}}=-2\sqrt{2}
+\]
+\textbf{Calcul des reconstructions :}
+\[
+\hat{x}_i=W_2z_i
+\]
+\[
+\boxed{
+\hat{x}_1=\hat{x}_2=\begin{pmatrix}2\\2\end{pmatrix},
+\quad
+\hat{x}_3=\hat{x}_4=\begin{pmatrix}-2\\-2\end{pmatrix}
+}
+\]
+\textbf{Calcul de la perte optimale :}
+\[
+J^*=\frac{1}{4}\sum_{i=1}^{4}\|x_i-\hat{x}_i\|^2
+\]
+\[
+J^*=\frac{1}{4}(2+2+2+2)=\boxed{2}
+\]
+\textbf{Comparaison avec $W_1=(1\quad 0)$ et $W_2=(1\quad 0)^T$ :}
+Dans ce cas, les reconstructions sont :
+\[
+\hat{x}_1=(3,0),\quad \hat{x}_2=(1,0)
+\]
+\[
+\hat{x}_3=(-3,0),\quad \hat{x}_4=(-1,0)
+\]
+La fonction de perte devient :
+\[
+J=\frac{1}{4}(1+9+1+9)=\boxed{5}
+\]
+
+
+
+\qq{1.4}{1 pt}
+
+\subsection*{1.4 Invariance du couple optimal et interprétation du code latent}
+Pour tout $a\neq 0$, considérons le nouveau couple :
+\[
+W'_1=aW_1,\qquad W'_2=\frac{W_2}{a}
+\]
+Calculons leur produit :
+\[
+W'_2W'_1=\frac{W_2}{a}\times aW_1=W_2W_1
+\]
+Ainsi, la reconstruction reste identique :
+\[
+\hat{x}'=W'_2W'_1x=W_2W_1x=\hat{x}
+\]
+Par conséquent :
+\[
+\boxed{J(W'_1,W'_2)=J(W_1,W_2)=2}
+\]
+Le nouveau code latent est :
+\[
+z'=W'_1x=aW_1x=az
+\]
+\textbf{Conclusion :} Les valeurs du code latent $z$ ne sont pas uniques. Elle a la possibilité  d'être multipliées par n'importe quel réel non nul sans modifier les reconstructions donc  Leur échelle est donc arbitraire et dépend du choix des poids de l'encodeur et du décodeur.
+
+
+\qq{1.5}{3 pts}
+
+\subsection*{1.5. Reconstruction parfaite d'un demi-cercle}
+
+On considère :
+\[
+x(t)=\begin{pmatrix}\cos t\\ \sin t\end{pmatrix},\quad t\in[0,\pi],\quad m=1.
+\]
+
+\textbf{(a) Encodeur et décodeur linéaires sans biais}
+
+L'encodeur et le décodeur sont :
+\[
+z=w^Tx,\qquad \hat{x}=vz
+\]
+Donc :
+\[
+\hat{x}=vw^Tx
+\]
+Toutes les reconstructions appartiennent à une droite passant par l'origine
+
+\[
+\boxed{\text{La reconstruction parfaite est impossible.}}
+\]
+
+\textbf{(b) Encodeur linéaire et décodeur arbitraire}
+
+Choisissons :
+\[
+w=\begin{pmatrix}1\\0\end{pmatrix}
+\]
+Alors :
+\[
+z=w^Tx=\cos t
+\]
+Comme \(t\in[0,\pi]\), on a \(\sin t\geq 0\). On peut donc définir le décodeur :
+\[
+g(z)=\begin{pmatrix}z\\\sqrt{1-z^2}\end{pmatrix}
+\]
+Ainsi :
+\[
+g(z)=\begin{pmatrix}\cos t\\\sqrt{1-\cos^2t}\end{pmatrix}
+=\begin{pmatrix}\cos t\\\sin t\end{pmatrix}=x(t)
+\]
+\[
+\boxed{\text{La reconstruction parfaite est possible.}}
+\]
+
+\textbf{(c) Encodeur arbitraire et décodeur linéaire}
+
+Le décodeur est :
+\[
+\hat{x}=vz,\qquad v\in\mathbb{R}^2
+\]
+Même si l'encodeur est arbitraire, toutes les reconstructions sont de la forme \(vz\). Elles appartiennent donc à une droite passant par l'origine.
+
+Le demi-cercle ne peut pas être contenu dans une seule droite.
+
+\[
+\boxed{\text{La reconstruction parfaite est impossible.}}
+\]
+
+
+
+
+% ---------------------------------------------------------------------
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage{amsmath,amssymb}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{enumitem}
+
+% ---------- Macros ----------
+\newcommand{\KL}{\mathrm{KL}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\N}{\mathcal{N}}
+\newcommand{\Var}{\operatorname{Var}}
+\newcommand{\diag}{\operatorname{diag}}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+
+\subsection{Exercice 2 — Divergence de Kullback–Leibler entre gaussiennes}
+
+\author{}
+\date{}
+
+\begin{document}
+\maketitle
+
+\textbf{Notations.} $q=\N(\mu_1,\sigma_1^2)$, $p=\N(\mu_2,\sigma_2^2)$ et
+\[
+  \KL(q\,\|\,p)=\E_{z\sim q}\!\left[\log\frac{q(z)}{p(z)}\right]
+  =\E_q\big[\log q(z)-\log p(z)\big].
+\]
+
+%==================================================================
+\section*{2.1 Formule générale et cas particulier}
+
+\subsection*{Étape 1 : écrire les log-densités}
+\[
+  \log q(z)=-\tfrac12\log(2\pi\sigma_1^2)-\frac{(z-\mu_1)^2}{2\sigma_1^2},
+  \qquad
+  \log p(z)=-\tfrac12\log(2\pi\sigma_2^2)-\frac{(z-\mu_2)^2}{2\sigma_2^2}.
+\]
+
+\subsection*{Étape 2 : faire la différence}
+Les termes $-\tfrac12\log(2\pi)$ se simplifient :
+\[
+  \log q(z)-\log p(z)=\tfrac12\log\frac{\sigma_2^2}{\sigma_1^2}
+  -\frac{(z-\mu_1)^2}{2\sigma_1^2}+\frac{(z-\mu_2)^2}{2\sigma_2^2}.
+\]
+Comme $\tfrac12\log\dfrac{\sigma_2^2}{\sigma_1^2}=\log\dfrac{\sigma_2}{\sigma_1}$, on obtient
+\[
+  \log q(z)-\log p(z)=\log\frac{\sigma_2}{\sigma_1}
+  -\frac{(z-\mu_1)^2}{2\sigma_1^2}+\frac{(z-\mu_2)^2}{2\sigma_2^2}.
+\]
+
+\subsection*{Étape 3 : justifier l'indication}
+\begin{itemize}[leftmargin=*]
+  \item $\E_q[(z-\mu_1)^2]=\Var_q(z)=\sigma_1^2$ (définition de la variance).
+  \item Pour le second moment, on écrit $z-\mu_2=(z-\mu_1)+(\mu_1-\mu_2)$ :
+  \[
+    \E_q[(z-\mu_2)^2]
+    =\underbrace{\E_q[(z-\mu_1)^2]}_{\sigma_1^2}
+    +2(\mu_1-\mu_2)\underbrace{\E_q[z-\mu_1]}_{0}
+    +(\mu_1-\mu_2)^2
+    =\sigma_1^2+(\mu_1-\mu_2)^2 .
+  \]
+\end{itemize}
+
+\subsection*{Étape 4 : prendre l'espérance sous $q$}
+Par linéarité de l'espérance :
+\[
+  \KL(q\|p)=\log\frac{\sigma_2}{\sigma_1}-\frac{\sigma_1^2}{2\sigma_1^2}
+  +\frac{\sigma_1^2+(\mu_1-\mu_2)^2}{2\sigma_2^2},
+\]
+d'où
+\[
+  \boxed{\;
+  \KL\big(\N(\mu_1,\sigma_1^2)\,\|\,\N(\mu_2,\sigma_2^2)\big)
+  =\log\frac{\sigma_2}{\sigma_1}
+  +\frac{\sigma_1^2+(\mu_1-\mu_2)^2}{2\sigma_2^2}-\frac12\;}
+\]
+
+\subsection*{Cas du cours : $p=\N(0,1)$}
+On pose $\mu_1=\mu$, $\sigma_1=\sigma$, $\mu_2=0$, $\sigma_2=1$ :
+\[
+  \KL=\log\frac1\sigma+\frac{\sigma^2+\mu^2}{2}-\frac12
+  =-\tfrac12\log\sigma^2+\frac{\sigma^2+\mu^2}{2}-\frac12,
+\]
+c'est-à-dire
+\[
+  \boxed{\;
+  \KL\big(\N(\mu,\sigma^2)\,\|\,\N(0,1)\big)
+  =\frac12\Big(\mu^2+\sigma^2-\log\sigma^2-1\Big)\;}
+\]
+
+%==================================================================
+\section*{2.2 Application numérique}
+
+\subsection*{a) $\KL\big(\N(1,1)\,\|\,\N(0,4)\big)$}
+Ici $\mu_1=1$, $\sigma_1=1$, $\mu_2=0$, $\sigma_2=2$ (car $\sigma_2^2=4$) :
+\[
+  \KL=\log\frac21+\frac{1+(1-0)^2}{2\cdot 4}-\frac12
+  =\ln 2+\frac28-\frac12=\ln 2-\frac14
+  =0{,}693147-0{,}25=\boxed{0{,}443}.
+\]
+
+\subsection*{b) $\KL\big(\N(0,4)\,\|\,\N(1,1)\big)$}
+Ici $\mu_1=0$, $\sigma_1=2$, $\mu_2=1$, $\sigma_2=1$ :
+\[
+  \KL=\log\frac12+\frac{4+(0-1)^2}{2\cdot 1}-\frac12
+  =-\ln 2+\frac52-\frac12=2-\ln 2
+  =2-0{,}693147=\boxed{1{,}307}.
+\]
+
+\subsection*{Constat}
+\[
+  \KL(q\|p)=0{,}443\;\neq\;\KL(p\|q)=1{,}307 .
+\]
+\begin{itemize}[leftmargin=*]
+  \item \textbf{La divergence de KL n'est pas symétrique} : ce n'est pas
+        une distance (elle ne vérifie pas non plus l'inégalité triangulaire).
+        Les deux sens pas mesurer la meme choses
+  \item Ici, le sens (b) est près de trois fois plus grand. Dans (b), la loi
+        $q=\N(0,4)$ est large et place de la masse dans des zones où
+        $p=\N(1,1)$ est presque nulle, et le terme $\log(q/p)$ y est très grand.
+        Dans (a), la loi $q$ est étroite et se place là où $p$ (large) a de la
+        masse, donc la pénalité est faible.
+  \item En pratique, le VAE minimise $\KL\big(q_\phi(z\mid x)\,\|\,p(z)\big)$ :
+        on pénalise un posterior qui déborde de zones où le prior est faible.
+\end{itemize}
+
+%==================================================================
+\section*{2.3 Paramétrisation par $s=\log\sigma^2$}
+
+Avec $\sigma^2=e^s$, la formule du cours devient
+\[
+  K(\mu,s)=\frac12\Big(\mu^2+e^s-s-1\Big).
+\]
+
+\subsection*{Dérivées partielles}
+\[
+  \boxed{\frac{\partial K}{\partial \mu}=\mu},
+  \qquad
+  \boxed{\frac{\partial K}{\partial s}=\frac12\big(e^s-1\big)}.
+\]
+
+\subsection*{Minimum}
+Points critiques : $\mu=0$ et $e^s=1\Rightarrow s=0$. Le seul point critique
+est donc $(0,0)$.
+
+C'est un minimum global car $K$ est convexe :
+\begin{itemize}[leftmargin=*]
+  \item la hessienne est
+  $\begin{pmatrix}1&0\\[2pt]0&\tfrac12 e^s\end{pmatrix}$,
+  définie positive pour tout $(\mu,s)$ (en $(0,0)$ elle vaut
+  $\diag\big(1,\tfrac12\big)$) ;
+  \item autrement dit, $\mu^2$ et $e^s$ sont convexes, et $-s-1$ est affine.
+\end{itemize}
+
+Valeur du minimum :
+\[
+  K(0,0)=\tfrac12(0+1-0-1)=\boxed{0}.
+\]
+Cela correspond à $\mu=0$, $\sigma^2=e^0=1$, c'est-à-dire $q=\N(0,1)=p$. On
+retrouve que $\KL\ge 0$ avec égalité si et seulement si $q=p$.
+
+\subsection*{Pourquoi prédire $s$ plutôt que $\sigma$ ?}
+\begin{enumerate}[leftmargin=*]
+  \item \textbf{Contrainte de positivité.} On doit avoir $\sigma>0$, alors que
+        la sortie d'une couche linéaire est dans $\R$. Avec $\sigma=e^{s/2}$,
+        la positivité est automatique pour tout $s\in\R$, sans clipping, ReLU
+        ou softplus.
+  \item \textbf{Stabilité numérique.} Le terme $\log\sigma^2$ de la KL est
+        directement $s$ : on évite de calculer un $\log$ qui vaudrait $-\infty$
+        si $\sigma\to 0$.
+  \item \textbf{Gradients bien conditionnés.} En $\sigma$, on aurait
+        $\dfrac{\partial K}{\partial\sigma}=\sigma-\dfrac1\sigma\to-\infty$
+        quand $\sigma\to 0$. En $s$, $\dfrac{\partial K}{\partial s}=\tfrac12(e^s-1)$
+        est borné inférieurement par $-\tfrac12$ quand $s\to-\infty$.
+  \item \textbf{Échelle naturelle.} Les écarts-types peuvent varier sur
+        plusieurs ordres de grandeur, et l'échelle logarithmique est adaptée.
+  \item \textbf{Initialisation naturelle.} Une sortie proche de $0$ donne
+        $\sigma\approx 1$, c'est-à-dire un posterior proche du prior.
+  \item \textbf{Astuce de reparamétrisation.}
+        $z=\mu+e^{s/2}\,\varepsilon$ avec $\varepsilon\sim\N(0,1)$ est
+        différentiable en $(\mu,s)$.
+\end{enumerate}
+
+%==================================================================
+\section*{2.4 Dimension $m$ : décomposition coordonnée par coordonnée}
+
+Soit $q=\N\big(\mu,\diag(\sigma^2)\big)$ et $p=\N(0,I_m)$.
+
+\subsection*{Factorisation des densités}
+Les deux covariances sont diagonales, donc les composantes sont indépendantes
+sous $q$ comme sous $p$ :
+\[
+  q(z)=\prod_{j=1}^m q_j(z_j),\quad q_j=\N(\mu_j,\sigma_j^2);
+  \qquad
+  p(z)=\prod_{j=1}^m p_j(z_j),\quad p_j=\N(0,1).
+\]
+
+\subsection*{Calcul}
+\[
+  \KL(q\|p)=\E_q\!\left[\log\frac{q(z)}{p(z)}\right]
+  =\E_q\!\left[\sum_{j=1}^m\log\frac{q_j(z_j)}{p_j(z_j)}\right]
+  =\sum_{j=1}^m\E_q\!\left[\log\frac{q_j(z_j)}{p_j(z_j)}\right].
+\]
+Chaque terme ne dépend que de $z_j$, dont la loi marginale sous $q$ est $q_j$.
+Donc
+\[
+  \E_q\!\left[\log\frac{q_j(z_j)}{p_j(z_j)}\right]
+  =\E_{q_j}\!\left[\log\frac{q_j(z_j)}{p_j(z_j)}\right]
+  =\KL(q_j\|p_j).
+\]
+
+\subsection*{Conclusion}
+\[
+  \boxed{\;
+  \KL(q\|p)=\sum_{j=1}^m\KL\big(\N(\mu_j,\sigma_j^2)\,\|\,\N(0,1)\big)
+  =\frac12\sum_{j=1}^m\Big(\mu_j^2+\sigma_j^2-\log\sigma_j^2-1\Big)\;}
+\]
+Avec $s_j=\log\sigma_j^2$, cela donne $\displaystyle\sum_{j=1}^m K(\mu_j,s_j)$,
+qui est exactement le terme de régularisation utilisé dans la perte d'un VAE.
+Il est minimal (égal à $0$) quand $\mu=0$ et $s=0$.
+
+
+
+\section*{Exercice 3 — L'ELBO et un modèle où tout se calcule}
+
+\subsection*{3.1 Démonstration de l'identité de l'ELBO}
+
+On sait que :
+\[
+KL(q_\phi(z|x)\|p_\theta(z|x))
+=\mathbb E_q\left[\log\frac{q_\phi(z|x)}{p_\theta(z|x)}\right]
+\]
+D'après la formule de Bayes :
+\[
+p_\theta(z|x)=\frac{p_\theta(x,z)}{p_\theta(x)}
+\]
+Donc :
+\[
+\begin{aligned}
+KL(q\|p_\theta(z|x))
+&=\mathbb E_q\left[\log\frac{q_\phi(z|x)p_\theta(x)}{p_\theta(x,z)}\right]\\
+&=\log p_\theta(x)-\mathbb E_q\left[\log\frac{p_\theta(x,z)}{q_\phi(z|x)}\right]\\
+&=\log p_\theta(x)-\mathcal L(\theta,\phi;x)
+\end{aligned}
+\]
+Ainsi :
+\[
+\boxed{\log p_\theta(x)=\mathcal L(\theta,\phi;x)+KL(q_\phi(z|x)\|p_\theta(z|x))}
+\]
+Puisque \(KL(q\|p)\geq0\), on obtient :
+\[
+\boxed{\mathcal L(\theta,\phi;x)\leq\log p_\theta(x)}
+\]
+L'égalité est obtenue si et seulement si :
+\[
+\boxed{q_\phi(z|x)=p_\theta(z|x)}
+\]
+
+\subsection*{3.2 Autre expression de l'ELBO}
+
+On sait que :
+\[
+p_\theta(x,z)=p_\theta(x|z)p(z)
+\]
+En remplaçant dans l'ELBO :
+\[
+\begin{aligned}
+\mathcal L
+&=\mathbb E_q\left[\log\frac{p_\theta(x|z)p(z)}{q_\phi(z|x)}\right]\\
+&=\mathbb E_q[\log p_\theta(x|z)]
++\mathbb E_q\left[\log\frac{p(z)}{q_\phi(z|x)}\right]\\
+&=\mathbb E_q[\log p_\theta(x|z)]
+-KL(q_\phi(z|x)\|p(z))
+\end{aligned}
+\]
+Donc :
+\[
+\boxed{\mathcal L=\mathbb E_q[\log p_\theta(x|z)]-KL(q_\phi(z|x)\|p(z))}
+\]
+
+\subsection*{3.3 Calcul de la loi marginale \(p(x)\)}
+
+On a :
+\[
+x=wz+\tau\eta
+\]
+avec \(z,\eta\sim\mathcal N(0,1)\) indépendantes.
+L'espérance est :
+\[
+\mathbb E[x]=w\mathbb E[z]+\tau\mathbb E[\eta]=0
+\]
+La variance est :
+\[
+\operatorname{Var}(x)=w^2\operatorname{Var}(z)+\tau^2\operatorname{Var}(\eta)=w^2+\tau^2
+\]
+Comme une combinaison linéaire de variables gaussiennes indépendantes est gaussienne :
+\[
+\boxed{p(x)=\mathcal N(0,w^2+\tau^2)}
+\]
+
+\subsection*{3.4 Calcul de la loi postérieure \(p(z|x)\)}
+
+D'après Bayes :
+\[
+p(z|x)\propto p(x|z)p(z)
+\]
+Or :
+\[
+p(x|z)\propto\exp\left(-\frac{(x-wz)^2}{2\tau^2}\right)
+\]
+\[
+p(z)\propto\exp\left(-\frac{z^2}{2}\right)
+\]
+Donc :
+\[
+p(z|x)\propto\exp\left[-\frac12\left(\frac{(x-wz)^2}{\tau^2}+z^2\right)\right]
+\]
+En développant :
+\[
+\frac{(x-wz)^2}{\tau^2}+z^2
+=\left(\frac{w^2}{\tau^2}+1\right)z^2-\frac{2wx}{\tau^2}z+\frac{x^2}{\tau^2}
+\]
+En complétant le carré, on obtient :
+\[
+\mu=\frac{wx}{w^2+\tau^2},\qquad
+\sigma^2=\frac{\tau^2}{w^2+\tau^2}
+\]
+Ainsi :
+\[
+\boxed{p(z|x)=\mathcal N\left(\frac{wx}{w^2+\tau^2},\frac{\tau^2}{w^2+\tau^2}\right)}
+\]
+
+\subsection*{3.5 Calcul et maximum de l'ELBO}
+
+On considère :
+\[
+q(z|x)=\mathcal N(a,s^2)
+\]
+D'après la question 3.2 :
+\[
+\mathcal L=\mathbb E_q[\log p(x|z)]-KL(q(z|x)\|p(z))
+\]
+Or :
+\[
+\log p(x|z)=-\frac12\log(2\pi\tau^2)-\frac{(x-wz)^2}{2\tau^2}
+\]
+Et :
+\[
+\mathbb E_q[(x-wz)^2]=(x-wa)^2+w^2s^2
+\]
+De plus :
+\[
+KL(\mathcal N(a,s^2)\|\mathcal N(0,1))
+=\frac12(a^2+s^2-\log s^2-1)
+\]
+Donc :
+\[
+\boxed{
+\begin{aligned}
+\mathcal L(a,s^2)
+={}&-\frac12\log(2\pi\tau^2)\\
+&-\frac{(x-wa)^2+w^2s^2}{2\tau^2}\\
+&-\frac12(a^2+s^2-\log s^2-1)
+\end{aligned}}
+\]
+D'après la question 3.1 :
+\[
+\log p(x)=\mathcal L+KL(q(z|x)\|p(z|x))
+\]
+L'ELBO est maximale lorsque :
+\[
+KL(q(z|x)\|p(z|x))=0
+\]
+C'est-à-dire lorsque \(q(z|x)=p(z|x)\). Ainsi :
+\[
+\boxed{a^*=\frac{wx}{w^2+\tau^2}}
+\]
+\[
+\boxed{(s^2)^*=\frac{\tau^2}{w^2+\tau^2}}
+\]
+Et :
+\[
+\boxed{\mathcal L_{\max}=\log p(x)}
+\]
+
+\subsection*{3.6 Application numérique}
+
+On donne :
+\[
+w=2,\qquad\tau=1,\qquad x=3
+\]
+\textbf{1. Calcul de \(\log p(x)\) :}
+\[
+\begin{aligned}
+\log p(x)
+&=-\frac12\log(2\pi(w^2+\tau^2))-\frac{x^2}{2(w^2+\tau^2)}\\
+&=-\frac12\log(10\pi)-\frac9{10}\\
+&\boxed{\approx-2.6237}
+\end{aligned}
+\]
+\textbf{2. Paramètres du postérieur :}
+\[
+\mu=\frac{2\times3}{4+1}=1.2
+\]
+\[
+\sigma^2=\frac{1}{4+1}=0.2
+\]
+Donc :
+\[
+\boxed{p(z|x)=\mathcal N(1.2,0.2)}
+\]
+\textbf{3. ELBO pour \(q=p(z)\) :}
+\[
+a=0,\qquad s^2=1
+\]
+\[
+\begin{aligned}
+\mathcal L(0,1)
+&=-\frac12\log(2\pi)-\frac{(3-2\times0)^2+2^2\times1}{2}\\
+&=-\frac12\log(2\pi)-\frac{13}{2}\\
+&\boxed{\approx-7.4189}
+\end{aligned}
+\]
+\textbf{4. ELBO pour \(q=p(z|x)\) :}
+\[
+a=1.2,\qquad s^2=0.2
+\]
+Puisque \(q=p(z|x)\), la divergence KL est nulle :
+\[
+\boxed{\mathcal L(1.2,0.2)=\log p(x)\approx-2.6237}
+\]
+\textbf{5. Vérification de l'identité de la question 3.1 :}
+\[
+KL(\mathcal N(0,1)\|\mathcal N(1.2,0.2))
+=\frac12\left[\frac1{0.2}+\frac{1.2^2}{0.2}-1+\log(0.2)\right]
+\]
+\[
+\boxed{KL\approx4.7953}
+\]
+Vérification :
+\[
+\log p(x)=\mathcal L+KL
+\]
+\[
+-2.6237\approx-7.4189+4.7953
+\]
+L'identité est vérifiée.
+
+\subsection*{3.7 Interprétation}
+
+Si l'encodeur utilise le postérieur exact :
+\[
+q_\phi(z|x)=p_\theta(z|x)
+\]
+Alors :
+\[
+KL(q_\phi(z|x)\|p_\theta(z|x))=0
+\]
+Et donc :
+\[
+\boxed{\mathcal L=\log p_\theta(x)}
+\]
+On obtient ainsi l'ELBO maximale, sans erreur d'approximation du postérieur.
+
+Pour un décodeur non linéaire, le calcul du postérieur exact est généralement difficile, car :
+\[
+p_\theta(x)=\int p_\theta(x|z)p(z)\,dz
+\]
+
+
+
+
+
+% =====================================================================
+% Exercice 4 -- à coller dans PP.tex AVANT le \end{document} de main.tex
+% (aucun préambule, aucun \end{document} dans ce fichier)
+% Packages utilisés : amsmath, amssymb (déjà chargés)
+% =====================================================================
+
+\section*{Exercice 4 -- Reparamétrisation contre estimateur du score}
+
+Soit $z\sim q_\mu=\mathcal N(\mu,1)$ et $f(z)=z^2$. On veut estimer
+$G'(\mu)$, où $G(\mu)=\mathbb E_{q_\mu}[f(z)]$.
+
+%------------------------------------------------------------------
+\subsection*{4.1 Calcul de $G(\mu)$ et $G'(\mu)$}
+
+Avec $z=\mu+\varepsilon$, $\varepsilon\sim\mathcal N(0,1)$ :
+\[
+  G(\mu)=\mathbb E[z^2]=\operatorname{Var}(z)+\big(\mathbb E[z]\big)^2=1+\mu^2 .
+\]
+Donc
+\[
+  \boxed{G(\mu)=\mu^2+1},\qquad \boxed{G'(\mu)=2\mu}.
+\]
+
+%------------------------------------------------------------------
+\subsection*{4.2 Estimateur par reparamétrisation}
+
+On écrit $z=\mu+\varepsilon$ avec $\varepsilon\sim\mathcal N(0,1)$ (la loi de
+$\varepsilon$ ne dépend pas de $\mu$) et
+\[
+  \hat g_{\mathrm{rep}}=\frac{\partial}{\partial\mu}f(\mu+\varepsilon)
+  =2(\mu+\varepsilon).
+\]
+
+\textbf{Biais.}
+\[
+  \mathbb E[\hat g_{\mathrm{rep}}]=2\mu+2\,\mathbb E[\varepsilon]=2\mu=G'(\mu),
+\]
+donc $\hat g_{\mathrm{rep}}$ est sans biais.
+
+\textbf{Variance.} Le terme $2\mu$ est constant, donc
+\[
+  \operatorname{Var}(\hat g_{\mathrm{rep}})
+  =\operatorname{Var}(2\varepsilon)=4\operatorname{Var}(\varepsilon)
+  =\boxed{4},
+\]
+indépendamment de $\mu$.
+
+%------------------------------------------------------------------
+\subsection*{4.3 Estimateur du score (REINFORCE)}
+
+\subsubsection*{Identité du score}
+Par hypothèse, on échange dérivée et intégrale :
+\[
+  G'(\mu)=\frac{\partial}{\partial\mu}\int f(z)\,q_\mu(z)\,dz
+  =\int f(z)\,\partial_\mu q_\mu(z)\,dz .
+\]
+Comme $\partial_\mu q_\mu=q_\mu\,\partial_\mu\log q_\mu$ (dérivée d'un $\log$ :
+$\partial_\mu\log q_\mu=\partial_\mu q_\mu/q_\mu$), on obtient
+\[
+  G'(\mu)=\int f(z)\,q_\mu(z)\,\partial_\mu\log q_\mu(z)\,dz
+  =\boxed{\mathbb E_{q_\mu}\!\big[f(z)\,\partial_\mu\log q_\mu(z)\big]}.
+\]
+
+\subsubsection*{Application à $f(z)=z^2$}
+On a $\log q_\mu(z)=-\tfrac12\log(2\pi)-\tfrac12(z-\mu)^2$, d'où
+\[
+  \partial_\mu\log q_\mu(z)=z-\mu=\varepsilon .
+\]
+L'estimateur du score est donc
+\[
+  \hat g_{\mathrm{sf}}=z^2(z-\mu)=(\mu+\varepsilon)^2\varepsilon .
+\]
+
+\subsubsection*{Absence de biais}
+\[
+  \hat g_{\mathrm{sf}}=(\mu^2+2\mu\varepsilon+\varepsilon^2)\varepsilon
+  =\mu^2\varepsilon+2\mu\varepsilon^2+\varepsilon^3,
+\]
+\[
+  \mathbb E[\hat g_{\mathrm{sf}}]
+  =\mu^2\cdot 0+2\mu\cdot 1+0=2\mu=G'(\mu).
+\]
+(Les moments impairs de $\varepsilon$ sont nuls.)
+
+\subsubsection*{Variance}
+On calcule d'abord le second moment :
+\[
+  \hat g_{\mathrm{sf}}^2=(\mu+\varepsilon)^4\varepsilon^2 ,
+  \qquad
+  (\mu+\varepsilon)^4=\mu^4+4\mu^3\varepsilon+6\mu^2\varepsilon^2
+  +4\mu\varepsilon^3+\varepsilon^4 .
+\]
+En multipliant par $\varepsilon^2$ :
+\[
+  \hat g_{\mathrm{sf}}^2=\mu^4\varepsilon^2+4\mu^3\varepsilon^3
+  +6\mu^2\varepsilon^4+4\mu\varepsilon^5+\varepsilon^6 .
+\]
+Avec $\mathbb E\varepsilon^2=1$, $\mathbb E\varepsilon^4=3$,
+$\mathbb E\varepsilon^6=15$ et les moments impairs nuls :
+\[
+  \mathbb E[\hat g_{\mathrm{sf}}^2]=\mu^4+0+18\mu^2+0+15=\mu^4+18\mu^2+15 .
+\]
+Donc
+\[
+  \operatorname{Var}(\hat g_{\mathrm{sf}})
+  =\mathbb E[\hat g_{\mathrm{sf}}^2]-\big(\mathbb E[\hat g_{\mathrm{sf}}]\big)^2
+  =\mu^4+18\mu^2+15-4\mu^2
+  =\boxed{\mu^4+14\mu^2+15}.
+\]
+
+\subsubsection*{Comparaison}
+\[
+  \operatorname{Var}(\hat g_{\mathrm{sf}})-\operatorname{Var}(\hat g_{\mathrm{rep}})
+  =\mu^4+14\mu^2+11>0\quad\text{pour tout }\mu ,
+\]
+et le rapport des variances vaut $15/4=3{,}75$ en $\mu=0$, $30/4=7{,}5$ en
+$\mu=1$ et $87/4=21{,}75$ en $\mu=2$.
+
+%------------------------------------------------------------------
+\subsection*{4.4 Vérification numérique ($10^5$ tirages)}
+
+Script NumPy  : pour chaque
+$\mu\in\{0,1,2\}$, on tire $\varepsilon\sim\mathcal N(0,1)$ ($N=10^5$),
+on pose $z=\mu+\varepsilon$, puis
+$\hat g_{\mathrm{rep}}=2z$ et $\hat g_{\mathrm{sf}}=z^2(z-\mu)$.
+
+\begin{center}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{|c|c|cc|cc|cc|}
+\hline
+ & & \multicolumn{2}{c|}{Moyenne empirique}
+   & \multicolumn{2}{c|}{Variance empirique}
+   & \multicolumn{2}{c|}{Variance théorique} \\
+\hline
+$\mu$ & $G'(\mu)=2\mu$
+ & $\hat g_{\mathrm{rep}}$ & $\hat g_{\mathrm{sf}}$
+ & $\hat g_{\mathrm{rep}}$ & $\hat g_{\mathrm{sf}}$
+ & $\hat g_{\mathrm{rep}}$ & $\hat g_{\mathrm{sf}}$ \\
+\hline
+$0$ & $0$ & $-0{,}002$ & $-0{,}008$ & $4{,}001$ & $15{,}385$ & $4$ & $15$ \\
+$1$ & $2$ & $2{,}002$  & $2{,}011$  & $4{,}018$ & $30{,}104$ & $4$ & $30$ \\
+$2$ & $4$ & $4{,}001$  & $4{,}004$  & $4{,}008$ & $86{,}518$ & $4$ & $87$ \\
+\hline
+\end{tabular}
+\end{center}
+
+\textbf{Constat.} Les deux estimateurs ont pour moyenne $G'(\mu)=2\mu$ 
+ : ils sont tous deux sans biais. En revanche, la variance de
+$\hat g_{\mathrm{rep}}$ reste égale à $4$, alors que celle de
+$\hat g_{\mathrm{sf}}$ est $4$ à $22$ fois plus grande et croît comme $\mu^4$.
+
+\subsubsection*{Conclusion : pourquoi le VAE utilise-t-il la reparamétrisation ?}
+\begin{itemize}
+  \item \textbf{Variance beaucoup plus faible} : à nombre de tirages égal, le
+        gradient est bien plus précis, ce qui stabilise et accélère
+        l'optimisation. En pratique, un VAE n'utilise souvent qu'un seul
+        tirage de $z$ par donnée $x$, donc la variance du gradient est
+        déterminante.
+  \item \textbf{Gradient à travers le décodeur} : avec
+        $z=\mu_\phi(x)+\sigma_\phi(x)\,\varepsilon$, on dérive directement
+        $\log p_\theta(x\mid z)$ par rétropropagation vers les paramètres
+        $\phi$ de l'encodeur, en exploitant l'information de gradient de $f$.
+        L'estimateur du score n'utilise que la \emph{valeur} de $f$, pas sa
+        dérivée.
+\end{itemize}
+
+\subsubsection*{Quand l'estimateur du score reste-t-il indispensable ?}
+\begin{itemize}
+  \item \textbf{Variables latentes discrètes} (catégorielles, Bernoulli) :
+        il n'existe pas de transformation différentiable $z=g_\phi(\varepsilon)$.
+  \item \textbf{Fonction $f$ non différentiable ou boîte noire} (récompense
+        non dérivable, simulateur, apprentissage par renforcement et gradient
+        de politique).
+  \item \textbf{Lois non reparamétrisables} de manière simple (certaines lois
+        comme Gamma ou Beta sans astuce de reparamétrisation implicite).
+\end{itemize}
+Dans ces cas, on le combine en général avec une \emph{variable de contrôle}
+(\emph{baseline}) pour réduire sa variance.
+\subsection{Exercice 5 -- Une borne plus fine : l'ELBO pondérée par importance}
+
+% =====================================================================
+% Exercice 5 -- à coller dans PP.tex AVANT le \end{document} de main.tex
+% (aucun préambule, aucun \end{document} dans ce fichier)
+% Packages utilisés : amsmath, amssymb (déjà chargés)
+% =====================================================================
+
+\section*{Exercice 5 -- Borne à $K$ échantillons (type IWAE)}
+
+On tire $z_1,\dots,z_K$ indépendamment selon $q_\phi(z\mid x)$ et l'on pose
+\[
+  w_k=\frac{p_\theta(x,z_k)}{q_\phi(z_k\mid x)},\qquad
+  \mathcal L_K(x)=\mathbb E\!\left[\log\frac1K\sum_{k=1}^K w_k\right].
+\]
+On suppose que $q_\phi(z\mid x)>0$ partout où $p_\theta(x,z)>0$ (les $w_k$ sont
+alors bien définis, strictement positifs presque sûrement), et que les
+espérances considérées sont finies.
+
+%------------------------------------------------------------------
+\subsection*{5.1 Montrer que $\mathbb E[w_k]=p_\theta(x)$}
+
+Les $z_k$ suivent $q_\phi(\cdot\mid x)$, donc
+\[
+  \mathbb E[w_k]=\int q_\phi(z\mid x)\,\frac{p_\theta(x,z)}{q_\phi(z\mid x)}\,dz
+  =\int p_\theta(x,z)\,dz=\boxed{p_\theta(x)} .
+\]
+Les $q_\phi(z\mid x)$ se simplifient, ce qui est licite grâce à l'hypothèse de
+support. Le résultat est le même pour tout $k$ puisque les $z_k$ ont la même
+loi.
+
+%------------------------------------------------------------------
+\subsection*{5.2 Montrer que $\mathcal L_K(x)\le\log p_\theta(x)$ pour tout $K$}
+
+Posons $Y=\dfrac1K\sum_{k=1}^K w_k>0$. Par linéarité et 5.1,
+\[
+  \mathbb E[Y]=\frac1K\sum_{k=1}^K\mathbb E[w_k]=p_\theta(x).
+\]
+La fonction $\log$ est concave sur $]0,+\infty[$, donc l'inégalité de Jensen
+donne $\mathbb E[\log Y]\le\log\mathbb E[Y]$, c'est-à-dire
+\[
+  \boxed{\mathcal L_K(x)=\mathbb E[\log Y]\le\log p_\theta(x)}\qquad\text{pour tout }K\ge1 .
+\]
+
+%------------------------------------------------------------------
+\subsection*{5.3 $\mathcal L_1$ est l'ELBO, et $\mathcal L_K\ge\mathcal L_1$}
+
+\subsubsection*{$\mathcal L_1$ est l'ELBO}
+Pour $K=1$, $\frac11\sum_{k=1}^1 w_k=w_1$, donc
+\[
+  \mathcal L_1(x)=\mathbb E_{q_\phi}\!\left[\log\frac{p_\theta(x,z)}{q_\phi(z\mid x)}\right]
+  =\mathbb E_{q_\phi}\big[\log p_\theta(x,z)-\log q_\phi(z\mid x)\big]
+  =\mathrm{ELBO}(x).
+\]
+
+\subsubsection*{$\mathcal L_K\ge\mathcal L_1$}
+Pour des réels $w_1,\dots,w_K>0$, la concavité du $\log$ (Jensen pour la
+mesure uniforme sur $\{1,\dots,K\}$) donne, \emph{pour chaque réalisation} :
+\[
+  \log\left(\frac1K\sum_{k=1}^K w_k\right)\;\ge\;\frac1K\sum_{k=1}^K\log w_k .
+\]
+En prenant l'espérance (monotonie et linéarité) :
+\[
+  \mathcal L_K(x)\;\ge\;\frac1K\sum_{k=1}^K\mathbb E[\log w_k].
+\]
+Les $w_k$ ont tous la même loi que $w_1$, donc $\mathbb E[\log w_k]=\mathbb E[\log w_1]=\mathcal L_1(x)$ et
+\[
+  \boxed{\mathcal L_K(x)\ge\mathcal L_1(x)\qquad\text{pour tout }K\ge1 .}
+\]
+Avec 5.2, on obtient la chaîne $\ \mathrm{ELBO}=\mathcal L_1\le\mathcal L_K\le\log p_\theta(x)$.
+
+%------------------------------------------------------------------
+\subsection*{5.4 Vérification numérique (modèle de l'exercice 3)}
+
+\textbf{Modèle utilisé}:
+$z\sim\mathcal N(0,1)$ et $x\mid z\sim\mathcal N(wz,\tau^2)$ avec $w=2$,
+$\tau=1$, $x=3$. Alors $x\sim\mathcal N(0,\,w^2+\tau^2)=\mathcal N(0,5)$, donc
+\[
+  \log p(x)=-\tfrac12\log(2\pi\cdot5)-\frac{3^2}{2\cdot5}\approx-2{,}6237 .
+\]
+Avec $q=p(z)$, les poids se simplifient : $w_k=\dfrac{p(z_k)\,p(x\mid z_k)}{p(z_k)}=p(x\mid z_k)$.
+
+\textbf{Calcul de $\mathcal L_1$ en forme fermée} (contrôle) : avec
+$\mathbb E[(3-2z)^2]=9-12\,\mathbb E[z]+4\,\mathbb E[z^2]=13$,
+\[
+  \mathcal L_1=\mathbb E[\log p(x\mid z)]=-\tfrac12\log(2\pi)-\tfrac12\cdot13\approx-7{,}4189 .
+\]
+
+\textbf{Méthode.} Pour estimer $\mathcal L_K$, on répète $M=50\,000$ fois
+l'expérience (tirer $K$ valeurs $z_k$, calculer $\log w_k$, puis
+$\log\frac1K\sum_k w_k$) et on moyenne. Le calcul est fait de façon stable
+avec \texttt{scipy.special.logsumexp} :
+\[
+  \log\frac1K\sum_{k=1}^K w_k=\mathrm{logsumexp}(\log w_1,\dots,\log w_K)-\log K .
+\]
+Le script est dans \texttt{exercice5\_IWAE.py}.
+
+\begin{center}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{|c|c|c|c|}
+\hline
+$K$ & $\widehat{\mathcal L}_K$ & erreur std (MC) & $\log p(x)-\widehat{\mathcal L}_K$ \\
+\hline
+$1$   & $-7{,}4195$ & $0{,}0298$ & $4{,}7959$ \\
+$10$  & $-2{,}8057$ & $0{,}0032$ & $0{,}1820$ \\
+$100$ & $-2{,}6391$ & $0{,}0008$ & $0{,}0154$ \\
+\hline
+\multicolumn{4}{|c|}{$\log p(x)=-2{,}6237$ (valeur exacte)} \\
+\hline
+\end{tabular}
+\end{center}
+
+\textbf{Constat.}
+\begin{itemize}
+  \item On a bien $\widehat{\mathcal L}_1<\widehat{\mathcal L}_{10}<\widehat{\mathcal L}_{100}<\log p(x)$, conformément à 5.2, 5.3 et 5.5.
+  \item $\widehat{\mathcal L}_1\approx-7{,}42$ coïncide avec la valeur exacte $-7{,}4189$.
+  \item Ici $q$ est le prior, très éloigné du vrai posterior $\mathcal N\!\big(\tfrac{wx}{w^2+\tau^2},\tfrac{\tau^2}{w^2+\tau^2}\big)=\mathcal N(1{,}2;\,0{,}2)$ :
+        l'ELBO est très lâche (écart $\approx4{,}8$), alors qu'avec $K=100$
+        l'écart tombe à $\approx0{,}015$. Augmenter $K$ resserre la borne
+        même lorsque $q$ est mauvais.
+\end{itemize}
+
+%------------------------------------------------------------------
+\subsection*{5.5 (Bonus) Montrer que $\mathcal L_K\le\mathcal L_{K+1}$}
+
+Soit $w_1,\dots,w_{K+1}$ i.i.d. Pour $j\in\{1,\dots,K+1\}$, notons
+$I_j=\{1,\dots,K+1\}\setminus\{j\}$ : ce sont les $K+1$ sous-ensembles de taille $K$.
+
+\textbf{Étape 1 : écrire la moyenne comme une moyenne de moyennes.}
+Chaque indice $k$ appartient à $K$ des $K+1$ sous-ensembles (tous sauf $I_k$), donc
+\[
+  \frac1{K+1}\sum_{j=1}^{K+1}\ \frac1K\sum_{k\in I_j}w_k
+  =\frac1{K+1}\cdot\frac1K\cdot K\sum_{k=1}^{K+1}w_k
+  =\frac1{K+1}\sum_{k=1}^{K+1}w_k .
+\]
+Posons $A_j=\dfrac1K\sum_{k\in I_j}w_k$ ; on vient de montrer
+$\dfrac1{K+1}\sum_{k=1}^{K+1}w_k=\dfrac1{K+1}\sum_{j=1}^{K+1}A_j$.
+
+\textbf{Étape 2 : Jensen.} Par concavité du $\log$, pour chaque réalisation :
+\[
+  \log\left(\frac1{K+1}\sum_{k=1}^{K+1}w_k\right)
+  =\log\left(\frac1{K+1}\sum_{j=1}^{K+1}A_j\right)
+  \;\ge\;\frac1{K+1}\sum_{j=1}^{K+1}\log A_j .
+\]
+
+\textbf{Étape 3 : espérance.} Pour chaque $j$, $(w_k)_{k\in I_j}$ est un
+échantillon i.i.d. de taille $K$, donc $\mathbb E[\log A_j]=\mathcal L_K(x)$.
+En prenant l'espérance :
+\[
+  \mathcal L_{K+1}(x)\;\ge\;\frac1{K+1}\sum_{j=1}^{K+1}\mathbb E[\log A_j]
+  =\mathcal L_K(x),
+\]
+c'est-à-dire
+\[
+  \boxed{\mathcal L_K(x)\le\mathcal L_{K+1}(x)\qquad\text{pour tout }K\ge1 .}
+\]
+
+ On obtient la chaîne croissante
+\[
+  \mathrm{ELBO}=\mathcal L_1\le\mathcal L_2\le\mathcal L_3\le\cdots\le\log p_\theta(x),
+\]
+ce qui redonne $\mathcal L_K\ge\mathcal L_1$ de 5.3 par récurrence. Sous des
+hypothèses de régularité (par exemple $w$ borné), la loi des grands nombres
+donne $\mathcal L_K\to\log p_\theta(x)$ quand $K\to\infty$.
+\newpage
+\section{Exercice 6 -- Auto-encodeur, ACP et débruitage}
+{Question 6.1} La classe \texttt{AE} (annexe B) utilise un encodeur
+$784 \to 512 \to 256 \to m$ (avec ReLU entre les couches)
+et un décodeur $m \to 256 \to 512 \to 784$ sans sigmoïde finale.
+
+La fonction de perte est l'entropie croisée binaire sur logits, sommée sur les
+784 pixels puis moyennée sur le lot.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.7\linewidth]{téléchargement.png}
+     \includegraphics[width=0.5\linewidth]{téléchargement (1).png}
+     \caption{Dix images de test : originales, reconstruites par l'AE et par l'ACP, pour $m=2$ (haut) et $m=16$ (bas).}
+  \label{fig:ae_recon}
+  \qq{6.2}{3 pts}
+\begin{table}[H]
+  \centering
+  \begin{tabular}{@{}lcc@{}}
+    \toprule
+    EQM de test & $m=2$ & $m=16$ \\
+    \midrule
+    AE  & $0{,}0606$ & $0{,}0340$ \\
+    ACP & $0{,}0741$ & $0{,}0426$ \\
+    \bottomrule
+  \end{tabular}
+  \caption{EQM de test de l'AE et de l'ACP de même dimension }
+  \label{tab:ae_acp}
+\end{table}
+À la lumière de l'exercice~1 : un AE \emph{linéaire} retrouve l'ACP (même sous-espace, même erreur optimale). Notre AE a des activations ReLU : il peut
+décrire une variété courbe et pas seulement un sous-espace, et il fait donc mieux que l'ACP à dimension égale : l'EQM est inférieure d'environ
+$18\,\%$ pour $m=2$ ($0{,}0606$ contre $0{,}0741$) et de $20\,\%$ pour $m=16$ ($0{,}0340$ contre $0{,}0426$), ce qui montre la limite du linéaire vue en 1.5.
+L'ACP reste un optimum global calculé exactement, alors que l'AE est entraîné par descente de gradient sur un problème non convexe qui est  un entraînement trop court 
+\end{figure}
+\qq{6.3}{1 pt}
+Le code de l'AE n'a ni échelle ni centre imposés : $z_1$ atteint environ $25$ et $z_2$ va de $-12$ à $12$. Le chiffre~1 forme un nuage très étalé à droite, le 0 est à gauche, le 2 en
+haut et le 7 en bas ; au centre, les chiffres 3, 4, 5, 6 et 8 sont fortement mélangés (deux dimensions ne suffisent pas à tout séparer). On voit de grandes zones vides entre les groupes
+ : ce sont des régions que le décodeur n'a jamais vues.
+\begin{figure}[H]
+
+    \centering
+    \includegraphics[width=0.5\linewidth]{téléchargement (2).png}
+    \caption{Codes de test de l'AE ($m=2$), colorés par chiffre}
+    \label{fig:placeholder}
+\end{figure}
+
+\begin{table}[H]
+  \centering
+  \begin{tabular}{@{}lcc@{}}
+    \toprule
+    Corruption & EQM entrée corrompue & EQM sortie \\
+    \midrule
+    Bruit gaussien ($\sigma=0{,}5$) & $0{,}1147$ & $0{,}0459$ \\
+    Masquage de 50\,\% des pixels   & $0{,}0658$ & $0{,}0415$ \\
+    \bottomrule
+  \end{tabular}
+  \caption{AE débruiteur, $m=16$, EQM de test par rapport à l'image propre (\cellule{Exercice 6, tableaux}).}
+  \label{tab:dae}
+\end{table}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.5\linewidth]{téléchargement (3).png}
+        \includegraphics[width=0.5\linewidth]{téléchargement (4).png}
+        \caption{AE débruiteur, $m=16$, EQM de test par rapport à l'image propre (\cellule{Exercice 6, tableaux}).}
+        \label{fig:placeholder}
+    \end{figure}
+    Le débruiteur ramène l'EQM de $0{,}115$ à $0{,}046$ pour le bruit gaussien (division par $2{,}5$, soit $-60\,\%$) et de $0{,}066$ à $0{,}042$ pour le masquage (division par $1{,}6$, soit $-37\,\%$).
+La corruption la plus difficile à corriger est le \emph{masquage} : la réduction relative est bien plus faible et l'EQM finale reste du même ordre alors que l'entrée était moins dégradée.
+Un pixel masqué est mis à $0$ sans qu'on sache s'il l'était déjà : l'information est détruite et le réseau doit la \emph{deviner} d'après le contexte (traits voisins),
+alors qu'avec du bruit gaussien chaque pixel garde de l'information (bruit centré, qui se moyenne sur les pixels voisins).
+\section{Exercice 7 -- Auto-encodeur variationnel}
+  \qq{7.1}{3 pts}
+La classe \texttt{VAE} (annexe~\ref{app:code}) : un corps commun $784\to512\to256$ (ReLU) suivi de deux têtes linéaires
+$256\to m$ qui donnent $\mu$ et $\log\sigma^2$ ; \texttt{reparametrer} calcule $z=\mu+e^{\frac12\log\sigma^2}\odot\varepsilon$ avec
+$\varepsilon\sim\Ncal(0,\Id)$ ; le décodeur est celui de l'AE (logits).
+
+\qq{7.2}{2 pts}
+\texttt{perte\_vae} renvoie $(\text{perte},\text{reconstruction},\text{KL})$ en nats par image : reconstruction $=-\log\ptheta(x\mid z)$ = entropie croisée binaire sommée sur les pixels ;
+$\KL=-\tfrac12\sum_{j}\bigl(1+\log\sigma_j^2-\mu_j^2-\sigma_j^2\bigr)$ (forme close de 2.4) ; perte $=$ reconstruction $+\ \beta\,\KL$. Le test de bon sens à l'initialisation est donné plus haut.
+\qq{7.3}{3 pts}
+\begin{table}[H]
+  \centering
+  \begin{tabular}{@{}lccc@{}}
+    \toprule
+    VAE, $\beta=1$ (test, nats/image) & Reconstruction & KL & $-\ELBO$ \\
+    \midrule
+    $m=2$  & $154{,}32$ & $5{,}40$ & $159{,}71$ \\
+    $m=16$ & $104{,}44$ & $16{,}07$ & $120{,}52$ \\
+    \bottomrule
+  \end{tabular}
+  \caption{Reconstruction, KL et $-\ELBO=\text{rec}+\KL$ (\cellule{Exercice 7, tableau}).}
+  \label{tab:vae}
+\end{table}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\linewidth]{téléchargement (5).png}
+    
+    \label{fig:placeholder}
+\end{figure}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\linewidth]{téléchargement (6).png}
+    \caption{Courbes d'apprentissage : reconstruction et KL (train et test) par époque.}
+    \label{fig:placeholder}
+\end{figure}
+Au début, le décodeur prédit $0{,}5$ partout et $q\approx p(z)$ : reconstruction $\approx543$, KL $\approx0$. Pendant l'entraînement, la reconstruction chute fortement car l'encodeur apprend à faire passer de l'information sur $x$ dans $z$ ;
+cette information a un coût : la KL  (les lois $q(z\mid x)$ s'éloignent du prior). L'équilibre se fait quand un nat de KL supplémentaire ne fait plus gagner un nat de reconstruction (poids $\beta=1$).
+La KL est plus faible pour $m=2$ que pour $m=16$ : un code de dimension 2 ne peut transporter que peu d'information, donc la reconstruction reste moins bonne. Sur nos courbes ($m=16$), la reconstruction de test passe d'environ $544$ à $104$ nats pendant que la KL monte de $0{,}05$ à $16$ nats ; la KL reste nulle pendant la première époque , puis croît régulièrement.
+Les courbes d'apprentissage et de test restent proches: l'entraînement n'est pas à convergence.
+\qq{7.4}{3 pts}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.5\linewidth]{téléchargement (7).png}
+   {Moyennes du VAE ($m=2$)}
+    \label{fig:placeholder}
+\end{figure}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.5\linewidth]{téléchargement (8).png}
+   {Grille de décodage}
+    \label{fig:placeholder}
+    \caption{Espace latent du VAE pour $m=2$.}
+
+\end{figure}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.5\linewidth]{téléchargement (9).png}
+    \caption{64 images générées avec le VAE ($m=16$, $\beta=1$) à partir de $z\sim\Ncal(0,\Id)$.}
+    \label{fig:placeholder}
+\end{figure}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.5\linewidth]{téléchargement (10).png}
+    \caption{Interpolation dans l'espace latent entre deux chiffres de test (un $1$ et un $7$)}
+    \label{fig:placeholder}
+\end{figure}
+Comparé au nuage de l'AE ), le nuage des moyennes $\mu_\phi(x)$ est centré sur l'origine et beaucoup plus compact : $z_1\in[-4;5]$ et $z_2\in[-5;4]$ environ, contre $z_1$ jusqu'à $25$ pour l'AE ;
+c'est l'échelle du prior $\Ncal(0,\Id)$. Les classes sont moins séparées (3, 5 et 8 se recouvrent au centre) mais il y a beaucoup moins de zones vides. La grille de décodage montre des transitions continues d'un chiffre à l'autre
+: des codes voisins décodent en images voisines, et chaque point de la grille, même loin des données, donne une image plausible.
+Pour $m=16$, les 64 images générées sont en grande partie des chiffres reconnaissables (0, 2, 3, 5, 6, 7, 8, 9) mais floues : l'apprentissage porte sur $4\,000$ images seulement et le décodeur de Bernoulli
+renvoie des probabilités, pas des pixels nets. L'interpolation passe progressivement du $1$ au $7$.
+\qq{7.5}{4 pts}
+\begin{table}[H]
+  \centering
+  \begin{tabular}{@{}lccc@{}}
+    \toprule
+    VAE, $\beta=1$ (1\,000 images de test, nats/image) & $\ELBO_1$ & $\ELBO_{10}$ & $\ELBO_{100}$ \\
+    \midrule
+    $m=16$ & $-120{,}68$ & $-116{,}18$ & $-114{,}52$ \\
+    $m=2$  & $-159{,}71$ & $-157{,}39$ & $-156{,}40$ \\
+    \bottomrule
+  \end{tabular}
+  \caption{Bornes pondérées par importance (\cellule{Exercice 7, tableau}).}
+  \label{tab:iwae}
+\end{table}
+L'ordre prévu par l'exercice~5 est $\ELBO_1\le\ELBO_{10}\le\ELBO_{100}\le\log\ptheta(x)$ (en moyenne) : on obtient $-120{,}68<-116{,}18<-114{,}52$ pour $m=16$ (et de même pour $m=2$), ce qui le confirme, avec un gain de $6{,}2$ nats entre $K=1$ et $K=100$. La meilleure estimation de $\log\ptheta(x)$ est donc $\ELBO_{100}$, la borne inférieure la plus serrée.
+$\ELBO_1=-120{,}68$ est proche de l'ELBO ($-120{,}52$, tableau~\ref{tab:vae}) sans lui être égale : en espérance sur $z$, $\ELBO_1=\ELBO$ (exercice 5.3), mais les deux valeurs sont des estimations à partir d'\emph{un seul} tirage $z$ par image
+(tirages différents), et l'ELBO du script utilise la KL en forme close alors que $\ELBO_1$ évalue $\log p(z)-\log q(z\mid x)$ sur le tirage. L'écart se réduit à du bruit de Monte-Carlo, moyenné sur 1\,000 images.
+
+\section{Exercice 8 -- Le compromis $\beta$ et l'effondrement du postérieur}
+
+\qq{8.1 et 8.2}{4 pts}
+VAE $m=16$ pour $\beta\in\{0{,}1;0{,}5;1;2;4\}$ . Unité active : $A_u=\Var_x\bigl(\E_{\qphi}[z_u]\bigr)>10^{-2}$.
+\begin{table}[H]
+  \centering
+  \begin{tabular}{@{}c ccccc@{}}
+    \toprule
+    $\beta$ & Reconstruction & KL & $-\ELBO$ ($\beta=1$) & $\ELBO_{100}$ & Unités actives \\
+    \midrule
+    0{,}1 & $83{,}86$ & $51{,}99$ & $135{,}85$ & $-130{,}43$ & $16$ \\
+    0{,}5 & $90{,}82$ & $25{,}66$ & $116{,}48$ & $-111{,}04$ & $16$ \\
+    1     & $104{,}44$ & $16{,}07$ & $120{,}52$ & $-114{,}52$ & $16$ \\
+    2     & $114{,}46$ & $10{,}46$ & $124{,}92$ & $-118{,}15$ & $16$ \\
+    4     & $133{,}23$ & $6{,}12$ & $139{,}35$ & $-129{,}87$ & $12$ \\
+    \bottomrule
+  \end{tabular}
+  \caption{Effet de $\beta$ sur le VAE ($m=16$, test).}
+  \label{tab:beta}
+\end{table}
+\textbf{Observations.} Quand $\beta$ augmente, la KL diminue ($52\to6$ nats) et la reconstruction se dégrade ($84\to133$ nats), comme attendu : le terme de régularisation pèse davantage.
+Le nombre d'unités actives vaut $16$ pour $\beta\le2$ et tombe à $12$ pour $\beta=4$.
+Fait notable : le meilleur $-\ELBO$ ($116{,}5$) et la meilleure $\ELBO_{100}$ ($-111{,}0$) sont obtenus pour $\beta=0{,}5$ et non pour $\beta=1$ ($120{,}5$ et $-114{,}5$), alors que le modèle $\beta=1$ est celui qui optimise exactement l'ELBO.
+L'explication la plus probable est un entraînement trop court : $20$ époques sur $4\,000$ images ne font que $640$ pas de gradient, la KL du modèle $\beta=1$ monte encore à la fin de l'entraînement ,
+et un $\beta$ plus faible accélère l'optimisation. Avec MNIST complet et un entraînement à convergence, on s'attend à ce que $\beta=1$ soit le meilleur pour $-\ELBO$ .
+Images générées  : pour $\beta=0{,}1$ beaucoup de tirages $z\sim\Ncal(0,\Id)$ donnent des formes déformées ou illisibles, alors que pour $\beta=4$ les chiffres générés sont plus nets et plus reconnaissables, bien que les reconstructions soient moins bonnes.
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.5\linewidth]{téléchargement (11).png}
+    {$\beta=0{,}1$}
+    \label{fig:placeholder}
+\end{figure}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.5\linewidth]{téléchargement (12).png}
+    {$\beta=4$}
+    \label{fig:placeholder}
+    \caption{Images générées à partir de $z\sim\Ncal(0,\Id)$ selon $\beta$.}
+\end{figure}
+\qq{8.3}{2 pts}
+\begin{itemize}
+  \item \emph{Compression} : on veut une bonne reconstruction avec un code court, donc un $\beta$ petit ($\le1$), voire un AE : la régularité de l'espace latent n'importe pas.
+  \item \emph{Génération} : $\beta\approx1$, qui optimise la vraie borne $\ELBO$ ; avec $\beta$ trop petit, la distribution agrégée des codes s'écarte du prior et le tirage $z\sim\Ncal(0,\Id)$ tombe hors des zones apprises ; avec $\beta$ trop grand les images sont floues.
+  \item \emph{Facteurs latents interprétables} : $\beta>1$ (idée des $\beta$-VAE) : la pression sur la KL pousse à des coordonnées plus indépendantes et plus parcimonieuses, au prix de reconstructions plus floues.
+\end{itemize}
+\textbf{Effondrement du postérieur} : pour certaines coordonnées $u$, $\qphi(z_u\mid x)$ devient égale au prior $\Ncal(0,1)$ pour tout $x$ ($\mu_u(x)\approx0$, $\sigma_u\approx1$) ; la KL de cette coordonnée est nulle, le code l'ignore et le décodeur n'utilise pas cette dimension
+(unité inactive, $A_u\approx0$). Il est dû à un compromis trop favorable à la KL (ou à un décodeur trop puissant). Nous l'observons de façon \emph{partielle} pour $\beta=4$ : seules $12$ unités sur $16$ sont actives, donc $4$ coordonnées sont effondrées (leur KL est nulle, elles ne portent aucune information). Pour $\beta\le2$, les $16$ unités sont actives : pas d'effondrement.
+
+% ---------------------------------------------------------------------
+\section{Exercice 9 -- Synthèse}
+
+\qq{9.1}{3 pts}
+\textbf{Choisir un AE} quand on veut une représentation compacte, de la compression, de la réduction de dimension, du débruitage ou de la détection d'anomalies par erreur de reconstruction : l'objectif est directement la fidélité, l'entraînement est plus simple et la reconstruction est en général meilleure (l'AE ne paie pas de KL ; voir l'EQM de l'exercice 6).
+\textbf{Choisir un VAE} quand on veut \emph{générer} ou échantillonner, interpoler, ou disposer d'un espace latent régulier avec un modèle probabiliste explicite (une vraisemblance, bornée par l'ELBO, que l'on peut évaluer avec $\ELBO_K$) ; on paie des reconstructions plus floues et un entraînement sensible à $\beta$ et à l'effondrement du postérieur.
+D'après nos résultats : à $m=16$, l'AE reconstruit mieux que l'ACP , le VAE réalise un compromis fidélité/régularité (reconstruction de $104$ nats pour $16$ nats de KL) et permet de générer et d'interpoler, ce que l'AE seul ne permet pas ;
+enfin $\beta$ règle ce compromis (KL de $52$ à $6$ nats quand $\beta$ passe de $0{,}1$ à $4$).
+
+\textbf{Limites de l'étude.} (i) Un seul entraînement par configuration , 20 époques, sans barres d'erreur, et sur un \emph{sous-ensemble} de $4\,000$ images d'apprentissage : les écarts faibles ne sont pas significatifs et plusieurs modèles ne sont pas à convergence . (ii) Architecture et hyperparamètres fixés , sur MNIST binarisé uniquement, jeu de données simple : les conclusions ne se généralisent pas à des images naturelles. (iii) Les erreurs de l'AE  et du VAE  ne sont pas directement comparables ; l'EQM ne reflète pas la qualité perceptive ; le critère « unité active » dépend d'un seuil arbitraire ($10^{-2}$).
+\section{Bonus}
+
+\subsection{B1 -- Détection d'anomalies (+3 pts)}
+AE $m=16$ entraîné uniquement sur les classes différentes de la classe anormale ; score $=$ EQM de reconstruction ; AUC de la détection de la classe anormale sur le test.
+\begin{table}[H]
+  \centering
+  \begin{tabular}{@{}lc@{}}
+    \toprule
+    Classe anormale & AUC \\
+    \midrule
+    0 & $0{,}927$ \\
+    7 & $0{,}661$ \\
+    \bottomrule
+  \end{tabular}
+  \caption{AUC de la détection d'anomalies (\cellule{Bonus B1}).}
+\end{table}
+Une AUC de $1$ signifie une séparation parfaite et $0{,}5$ le hasard. Elle dépend fortement de la classe : $0{,}927$ pour le 0, seulement $0{,}661$ pour le 7. Le 0  est très différent des autres chiffres : un AE qui ne l'a jamais vu le reconstruit mal, donc
+son erreur est grande. Le 7 ressemble à des classes vues à l'entraînement (1, 9, 4) : l'AE le reconstruit presque aussi bien que les chiffres normaux, d'où un score peu discriminant. L'erreur de reconstruction dépend aussi de la complexité du chiffre , ce qui biaise ce score.
+
+\subsection{B2 -- Monotonie de $\ELBO_K$ (+2 pts)}
+
+
+% =====================================================================
+\appendix
+
+
+\section{Code des blocs \texttt{TODO}}
+\label{app:code}
+\begin{lstlisting}[language=Python,caption={Exercice 6 : AE, corrompre, perte de entrainer\_ae}]
+class AE(nn.Module):
+    def __init__(self, m=16, h1=512, h2=256):
+        super().__init__()
+        self.enc = nn.Sequential(nn.Linear(P, h1), nn.ReLU(),
+                                 nn.Linear(h1, h2), nn.ReLU(),
+                                 nn.Linear(h2, m))
+        self.dec = nn.Sequential(nn.Linear(m, h2), nn.ReLU(),
+                                 nn.Linear(h2, h1), nn.ReLU(),
+                                 nn.Linear(h1, P))   # logits : pas de sigmoïde
+
+def corrompre(x, bruit, niveau):
+    if bruit == "gauss":
+        return (x + niveau * torch.randn_like(x)).clamp(0.0, 1.0)
+    if bruit == "masque":
+        garde = (torch.rand_like(x) >= niveau).float()
+        return x * garde
+    raise ValueError(f"bruit inconnu : {bruit}")
+
+# dans entrainer_ae :
+logits = model.decode_logits(model.encode(x_in))
+loss = F.binary_cross_entropy_with_logits(logits, x, reduction="none").sum(dim=1).mean()
+\end{lstlisting}
+
+\begin{lstlisting}[language=Python,caption={Exercice 7 : VAE, reparametrer, perte\_vae}]
+class VAE(nn.Module):
+    def __init__(self, m=16, h1=512, h2=256):
+        super().__init__()
+        self.m = m
+        self.corps = nn.Sequential(nn.Linear(P, h1), nn.ReLU(),
+                                   nn.Linear(h1, h2), nn.ReLU())
+        self.tete_mu = nn.Linear(h2, m)
+        self.tete_logvar = nn.Linear(h2, m)
+        self.dec = nn.Sequential(nn.Linear(m, h2), nn.ReLU(),
+                                 nn.Linear(h2, h1), nn.ReLU(),
+                                 nn.Linear(h1, P))
+
+    def encode(self, x):
+        h = self.corps(x)
+        return self.tete_mu(h), self.tete_logvar(h)
+
+    def reparametrer(self, mu, logvar):
+        eps = torch.randn_like(mu)                 # bruit ~ N(0, I), indépendant de phi
+        return mu + torch.exp(0.5 * logvar) * eps  # z = mu + sigma * eps
+
+def perte_vae(x, logits, mu, logvar, beta=1.0):
+    rec = F.binary_cross_entropy_with_logits(logits, x, reduction="none").sum(dim=1).mean()
+    kl = (-0.5 * (1 + logvar - mu ** 2 - logvar.exp()).sum(dim=1)).mean()
+    return rec + beta * kl, rec, kl
+\end{lstlisting}
+
+\begin{lstlisting}[language=Python,caption={Exercices 7.5 et 8.2, et bonus B1}]
+# borne_iwae : corps de la boucle sur les lots
+mu, logvar = model.encode(x)                                   # (B, m)
+eps = torch.randn(K, *mu.shape)                                # (K, B, m)
+z = mu + torch.exp(0.5 * logvar) * eps
+c = -0.5 * math.log(2 * math.pi)
+log_q = (c - 0.5 * logvar - 0.5 * eps ** 2).sum(-1)            # log q(z_k | x), (K, B)
+log_p = (c - 0.5 * z ** 2).sum(-1)                             # log p(z_k),     (K, B)
+logits = model.decode_logits(z.reshape(-1, z.shape[-1]))       # (K*B, 784)
+xr = x.unsqueeze(0).expand(K, -1, -1).reshape(-1, x.shape[-1])
+log_px_z = -F.binary_cross_entropy_with_logits(logits, xr, reduction="none").sum(-1)
+log_w = log_px_z.reshape(K, -1) + log_p - log_q                # (K, B)
+L = torch.logsumexp(log_w, dim=0) - math.log(K)                # (B,)
+tot += L.sum().item()
+
+# unites_actives
+model.eval()
+mus = torch.cat([model.encode(X[i:i + 500])[0] for i in range(0, len(X), 500)])
+A = mus.var(dim=0)
+return int((A > seuil).sum().item()), A
+
+# bonus B1 (score d'anomalie)
+with torch.no_grad():
+    Xhat = model(Xte)
+s = ((Xhat - Xte) ** 2).mean(dim=1).numpy()
+\end{lstlisting}
+
+\end{document}
